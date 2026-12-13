@@ -165,11 +165,6 @@ variable "identity_admin" {
   type = object({ organization = string, email = string, first_name = string, last_name = string })
 }
 
-variable "issuer_manifest_path" {
-  type        = string
-  description = "Writable path for the generated ACME issuer manifest, outside the framework checkout."
-}
-
 variable "escrow_s3_bucket" {
   type    = string
   default = "default"

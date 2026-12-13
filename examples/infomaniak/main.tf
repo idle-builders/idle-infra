@@ -33,7 +33,6 @@ module "platform" {
   identity_admin              = var.identity_admin
   identity_domain             = var.identity_domain
   infra_console_image         = var.infra_console_image
-  issuer_manifest_path        = "${path.module}/.terraform/tmp/clusterissuer-letsencrypt.yaml"
   kubeconfig_path             = var.kubeconfig_path
   letsencrypt_email           = var.letsencrypt_email
   node_selector               = var.node_selector

@@ -1497,30 +1497,33 @@ resource "helm_release" "cert_manager" {
 }
 
 # ClusterIssuer for Let's Encrypt production certificates.
-# Uses local_file + null_resource + kubectl because kubernetes_manifest
-# requires CRDs at plan time, but cert-manager CRDs only exist after
-# helm_release.cert_manager. The template file approach eliminates shell
-# injection risk from variable interpolation.
-resource "local_file" "letsencrypt_issuer_manifest" {
-  content = templatefile("${path.module}/templates/clusterissuer-letsencrypt.yaml.tpl", {
+# Uses null_resource + kubectl because kubernetes_manifest requires CRDs at
+# plan time, but cert-manager CRDs only exist after helm_release.cert_manager.
+# The rendered manifest reaches kubectl on stdin through an environment
+# variable, so no variable is interpolated into the shell command. Nothing is
+# written to disk: a file written on a CI runner is gone by the next plan, so
+# every plan re-created it and replaced this resource.
+locals {
+  letsencrypt_issuer_manifest = templatefile("${path.module}/templates/clusterissuer-letsencrypt.yaml.tpl", {
     email = var.letsencrypt_email
   })
-  filename = var.issuer_manifest_path
 }
 
 resource "null_resource" "letsencrypt_issuer" {
   triggers = {
-    manifest_sha = local_file.letsencrypt_issuer_manifest.content_sha256
+    manifest_sha = sha256(local.letsencrypt_issuer_manifest)
   }
 
   provisioner "local-exec" {
-    command = "kubectl --kubeconfig \"${var.kubeconfig_path}\" apply -f \"${local_file.letsencrypt_issuer_manifest.filename}\""
+    command = "printf '%s' \"$ISSUER_MANIFEST\" | kubectl --kubeconfig \"${var.kubeconfig_path}\" apply -f -"
+    environment = {
+      ISSUER_MANIFEST = local.letsencrypt_issuer_manifest
+    }
   }
 
   depends_on = [
     helm_release.cert_manager,
     helm_release.ingress_nginx,
-    local_file.letsencrypt_issuer_manifest,
   ]
 }
 
